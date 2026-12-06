@@ -1,0 +1,14 @@
+{
+  "schema": "1.0",
+  "type": "whmcs-servers",
+  "name": "minio_provisioning",
+  "license": "proprietary",
+  "category": "provisioning",
+  "version": "1.0.0",
+  "description": {
+    "name": "MinIo Provisioning",
+    "tagline": "ZenexCloud MinIO bucket provisioning with full client self-service.",
+    "features": ["Auto user + bucket + scoped policy", "Usage stats", "Password show/hide/change", "Policy presets + custom JSON", "API keys (service accounts)"]
+  },
+  "authors": [{"name": "ZenexCloud"}]
+}
