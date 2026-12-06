@@ -112,9 +112,18 @@ function minio_provisioning_ChangePassword(array $params)
 function minio_provisioning_TestConnection(array $params)
 {
     try {
-        $info = Provisioner::client($params)->serverInfo();
-        $ver = $info['servers'][0]['version'] ?? 'unknown';
+        Provisioner::client($params)->serverInfo();
         return ['success' => true, 'error' => ''];
+    } catch (\ZenexCloud\MinioProvisioning\MinioException $e) {
+        $hints = [
+            'SignatureDoesNotMatch' => 'The access key (Username) exists on this MinIO, but the Password (secret key) is wrong. Re-check or reset the secret.',
+            'InvalidAccessKeyId' => 'This access key (Username) does not exist on this MinIO. Check the Username and that Hostname points to the right server.',
+            'AccessDenied' => 'Login works, but this user has no admin rights. Attach the whmcs-provisioner policy (see README section 6).',
+            'InvalidArgument' => 'Hostname looks like the MinIO console. Use the S3 API host instead (the console URL does not accept API calls).',
+            'XMinioAdminVersionMismatch' => 'The MinIO admin API version is not supported by this server.',
+        ];
+        $hint = $hints[$e->apiCode] ?? '';
+        return ['success' => false, 'error' => ($hint !== '' ? $hint . ' ' : '') . '[' . $e->getMessage() . ']'];
     } catch (\Throwable $e) {
         return ['success' => false, 'error' => $e->getMessage()];
     }

@@ -1,32 +1,15 @@
 # MinIo Provisioning – WHMCS Server Module
 
-ZenexCloud's own WHMCS server module for MinIO (S3) object storage.
-**One WHMCS service = one MinIO user + one bucket + one scoped policy.**
-Clients manage everything from the WHMCS client area (usage, password, access policy,
-API keys, file browser, share links), so they never need the MinIO console.
+ZenexCloud's own WHMCS server module for MinIO (S3) object storage.  
+**One WHMCS service = one MinIO user + one bucket + one scoped policy.**  
+Clients manage everything from the WHMCS client area (usage, password, access policy,  
+API keys, file browser, share links), so they never need the MinIO console.  
 
-- Location: `modules/servers/minio_provisioning/` on `clients.zenexcloud.com` (server: sigma)
-- WHMCS 8.13, PHP 8.2, Lagom2 theme
 - Talks to MinIO only over HTTPS (S3 API + MinIO Admin API v3). No `mc` binary and no `exec` are needed.
 
 ---
 
-## Contents
-
-1. [How it fits together](#1-how-it-fits-together)
-2. [Database tables](#2-database-tables)
-3. [Lifecycle actions: Create, Suspend, Unsuspend, Terminate, Change Package, Password](#3-lifecycle-actions)
-4. [Import an existing bucket (step by step)](#4-import-an-existing-bucket)
-5. [Unlink a bucket and assign it to another service (step by step)](#5-unlink-a-bucket-and-assign-it-to-another-service)
-6. [Add a new MinIO panel/server and import its buckets (step by step)](#6-add-a-new-minio-panel-and-import-its-buckets)
-7. [Admin buttons reference](#7-admin-buttons-reference)
-8. [Client area features](#8-client-area-features)
-9. [Logs and troubleshooting](#9-logs-and-troubleshooting)
-10. [File layout](#10-file-layout)
-
----
-
-## 1. How it fits together
+1. How it fits together
 
 ```
 WHMCS product (Module = MinIo Provisioning, Server Group)
@@ -122,9 +105,6 @@ The **secret key is never stored**. The client sees it once, when the key is cre
 ---
 
 ## 3. Lifecycle actions
-
-All actions are idempotent where possible. "MinIO" = what happens on the storage server,
-"DB" = what is written in WHMCS.
 
 ### Create (order accepted with auto-setup, or the admin "Create" button)
 
@@ -333,24 +313,6 @@ Save this policy as `whmcs-provisioner.json`:
 ]}
 ```
 
-With `mc` (on any machine that has the root key):
-
-```bash
-mc alias set newpanel https://API-HOST ROOT_USER ROOT_PASSWORD
-SECRET=$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)
-
-# MinIO 2023-03 and newer
-mc admin policy create newpanel whmcs-provisioner whmcs-provisioner.json
-mc admin user add newpanel whmcs-provisioner "$SECRET"
-mc admin policy attach newpanel whmcs-provisioner --user whmcs-provisioner
-# (older MinIO: 'mc admin policy add ...' and 'mc admin policy set newpanel whmcs-provisioner user=whmcs-provisioner')
-
-echo "$SECRET"   # goes into WHMCS in step 3. Do not paste it into chat/tickets.
-```
-
-No `mc` on the box? The skill script `vault_create_provisioner.sh` does the same with
-`curl --aws-sigv4` + python3 on the MinIO host itself. The root key never leaves the server.
-
 ### Step 3 – Add the server in WHMCS
 
 **Setup → Products/Services → Servers → Add New Server**
@@ -366,46 +328,44 @@ No `mc` on the box? The skill script `vault_create_provisioner.sh` does the same
 | Secure | ✔ (Use SSL) |
 | Port | leave empty (443) |
 
-Click **Test Connection** → must say successful. Then **Save**.
 
-### Step 4 – Server group and product
+console (https://console.zenex.cloud) diye, jodi console e user management thake:
+1. Root diye login korun.
+2. Identity → Policies → Create Policy: naam whmcs-provisioner, upore JSON ta paste korun.
+3. Identity → Users → whmcs-provisioner → secret/password change korun. User na thakle Create User korun.
+4. Oi user e whmcs-provisioner policy assign korun.
 
-1. **Servers → Create New Group** → add the new server.
-2. Edit (or create) the product → **Module Settings**:
-   Module = **MinIo Provisioning**, Server Group = the new group, set Quota / Region /
-   Max API Keys / Delete Data On Terminate → **Save**.
-3. Saving the product in admin registers the module hooks. If the product was created by API or
-   script, check that `tblconfiguration.ModuleHooks` contains `minio_provisioning`.
-   Without it, the Access Policy / API Access / File Browser sidebar items don't appear.
+> Root key ar access key/secret (service account) WHMCS e diben na. Root ta onek beshi power er, ar service account e dorkari admin rights thake na.
 
-### Step 5 – List the existing buckets on the new panel
+Setup → Products/Services → Servers → "console.zenexcloud.com (MinIo Provisioning)" → Edit:
+- Hostname: s3.zenex.cloud (ja ache tai rakhun, console URL deben na)
+- Username: whmcs-provisioner
+- Password: <generate password>
+- Secure (SSL): ✔
+- Port: faka
 
+Tarpor Save Changes chapun, tarpor Test Connection chapun. Successful dekhale credential ok. Ar error ashle ekhon message ei bole dey kon field bhul.
+
+
+Generate Password:
 ```bash
-mc ls newpanel                    # buckets
-mc admin user list newpanel       # users (bucket owner is usually the user with the same name)
-mc admin policy entities newpanel --user USERNAME   # which policy a user has (newer mc)
+SECRET=$(head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)
+echo "$SECRET"
+# Output: cF61nFYFkCmuFUXJ21kLQAMaY7YjjGCIYvd0HRw1
 ```
-
-Old PUQ services usually already have the username in `tblhosting.username` and the secret in
-`tblhosting.password`. Check them on the service page.
 
 ### Step 6 – Import each bucket
 
 For every client service that should get one of these buckets:
 
 1. Service page → **Server** = the new server (and product = a MinIo Provisioning product).
-2. **Username** = MinIO user, **Password** = current password (or empty for a new one),
-   **Domain** = bucket name → **Save Changes**.
+2. **Username** = MinIO user, 
+ - **Password** = current password (or empty for a new one),
+ - **Domain** = bucket name → **Save Changes**.
 3. **Module Commands** → **Import Existing Bucket**.
 4. Login as Client → check usage, credentials and the File Browser.
 
-Repeat for each bucket. Do one or two first, check them, then do the rest.
-
-### Step 7 – After the migration
-
-- Decide per product whether **Delete Data On Terminate** should stay on for migrated clients.
-- Rotate any keys that were shared in chat or tickets.
-- Old PUQ policies (named after the user) are only detached. Remove them later if you want.
+> Repeat for each bucket. Do one or two first, check them, then do the rest.
 
 ---
 
@@ -425,49 +385,6 @@ Repeat for each bucket. Do one or two first, check them, then do the rest.
 | Refresh Usage | Exact usage now | read only |
 
 ---
-
-## 8. Client area features
-
-Sidebar under **Overview** (the extra items only appear once the service is linked):
-
-- **Information**: hero, KPIs, storage ring, security summary, credentials (show/hide/copy
-  password, Copy as .env), billing.
-- **Access Policy**: Read & Write / Read Only / Write Only / Custom JSON (validated: own bucket
-  only, `s3:*` actions only) + Public read toggle.
-- **API Access**: create (permission + expiry), enable/disable and delete API keys + Quick Connect
-  snippets (AWS CLI, rclone, s3cmd).
-- **File Browser**: browse folders, search, sort, upload (drag & drop, max **1 GB** per file,
-  limited by remaining quota), download, preview (image/video/audio/PDF/text), rename,
-  new folder, bulk delete, share links (1 h / 1 d / 3 d / 7 d, open in browser or force download).
-  File data goes **browser ↔ MinIO directly** through signed URLs. It never passes through WHMCS.
-
-Not-linked states have their own screens: Pending (with Pay Invoice), Setting up (auto-refreshes
-when ready), Suspended, Terminated, Cancelled, Error.
-
-Security on every client request: logged-in owner only, POST + X-Requested-With, same-origin
-check, CSRF token, Active status (except read-only actions), rate limits, Activity Log.
-
----
-
-## 9. Logs and troubleshooting
-
-| Where | What |
-|-------|------|
-| Utilities → Logs → **Activity Log** | client/admin actions (search "MinIO Provisioning") |
-| Utilities → Logs → **Module Log** | raw module calls with secrets masked (turn module logging ON first) |
-| Service page → module tab | endpoint, user/bucket, policy, usage, API keys, or the unlinked-bucket table |
-
-| Problem | Fix |
-|---------|-----|
-| Test Connection: `AccessDenied` | the WHMCS server user lacks admin rights. Use the provisioner policy from §6 (a plain service-account key is not enough). |
-| `XMinioMalformedIAMPolicy: unsupported action` | the MinIO version doesn't know an action (e.g. 2023-07 has no `s3:PutBucketCors`) |
-| Sidebar tabs missing | the service is not linked yet, or `ModuleHooks` doesn't contain `minio_provisioning` |
-| Upload fails in the browser | check CORS and nginx `client_max_body_size` on the MinIO side (§6 step 1) |
-| Code change not visible | PHP OPcache on sigma refreshes every ~60 s, so wait a minute |
-| Import says password mismatch | type the correct current password, or clear the field to generate a new one |
-
----
-
 ## 10. File layout
 
 ```
