@@ -181,9 +181,9 @@ by hand, or unlinked from another service) to a WHMCS service. **No data is move
      otherwise the module creates a new, empty bucket.
 2. On the service page fill:
    - **Server** → the MinIO server that holds the bucket
-   - **Username** → existing MinIO user (e.g. `karim`)
+   - **Username** → existing MinIO user (e.g. `sheraz`)
    - **Password** → the user's current password, **or leave it empty** to generate a new one
-   - **Domain** → bucket name (e.g. `karim`)
+   - **Domain** → bucket name (e.g. `sheraz`)
 3. Click **Save Changes**.
 4. Under **Module Commands** click **Import Existing Bucket**.
 5. Open the client area (Login as Client) and check the dashboard: bucket, usage, credentials.
@@ -257,7 +257,8 @@ After unlinking:
 
 1. Open the **new service** (same or different client), product = MinIo Provisioning,
    Server = the same MinIO server.
-2. Fill **Username** = the unlinked username, **Domain** = bucket name.
+2. Fill **Username** = the unlinked username, 
+   - **Domain** = bucket name.
    - **Password:** leave **empty** (recommended).
 3. **Save Changes** → **Module Commands** → **Import Existing Bucket**.
 
@@ -280,8 +281,9 @@ brand-new node) so its existing buckets can be managed by this module.
 
 ### Step 1 – Check the MinIO server
 
-1. Find the **S3 API URL**. This is not the console URL. Example: vault → console
-   `vault.zenexcloud.com`, API `api.zenexcloud.com`.
+1. Find the **S3 API URL**. This is not the console URL. Example:  
+    vault → console `vault.zenexcloud.com`, API `api.zenexcloud.com`.
+
    ```bash
    curl -s -o /dev/null -w '%{http_code}\n' https://API-HOST/minio/health/live   # expect 200
    ```
@@ -295,11 +297,11 @@ brand-new node) so its existing buckets can be managed by this module.
 4. If nginx sits in front of MinIO: `client_max_body_size 0;` (uploads up to 1 GB), and proxy to
    the API port (default 9000).
 
-### Step 2 – Create a least-privilege provisioner user on that MinIO
+### Step 2 – Create a least-privilege provisioner user on MinIO
 
-Do **not** put the MinIO root key into WHMCS. Create a dedicated user `whmcs-provisioner`.
+> Do **not** put the MinIO root key into WHMCS. Create a dedicated user `whmcs-provisioner`.
 
-Save this policy as `whmcs-provisioner.json`:
+Set this policy as `whmcs-provisioner`:
 
 ```json
 {"Version":"2012-10-17","Statement":[
@@ -313,6 +315,14 @@ Save this policy as `whmcs-provisioner.json`:
 ]}
 ```
 
+1. Root diye login korun.
+2. Identity → Policies → Create Policy: naam whmcs-provisioner, upore JSON ta paste korun.
+3. Identity → Users → whmcs-provisioner → secret/password change korun. User na thakle Create User korun.
+4. Oi user e whmcs-provisioner policy assign korun.
+
+> Root key ar access key/secret (service account) WHMCS e diben na. Root ta onek beshi power er, ar service account e dorkari admin rights thake na.
+
+
 ### Step 3 – Add the server in WHMCS
 
 **Setup → Products/Services → Servers → Add New Server**
@@ -324,27 +334,12 @@ Save this policy as `whmcs-provisioner.json`:
 | IP Address | optional |
 | Module | **MinIo Provisioning** |
 | Username | `whmcs-provisioner` |
-| Password | the provisioner secret |
+| Password | **Generate Password** |
 | Secure | ✔ (Use SSL) |
 | Port | leave empty (443) |
 
 
-console (https://console.zenex.cloud) diye, jodi console e user management thake:
-1. Root diye login korun.
-2. Identity → Policies → Create Policy: naam whmcs-provisioner, upore JSON ta paste korun.
-3. Identity → Users → whmcs-provisioner → secret/password change korun. User na thakle Create User korun.
-4. Oi user e whmcs-provisioner policy assign korun.
-
-> Root key ar access key/secret (service account) WHMCS e diben na. Root ta onek beshi power er, ar service account e dorkari admin rights thake na.
-
-Setup → Products/Services → Servers → "console.zenexcloud.com (MinIo Provisioning)" → Edit:
-- Hostname: s3.zenex.cloud (ja ache tai rakhun, console URL deben na)
-- Username: whmcs-provisioner
-- Password: <generate password>
-- Secure (SSL): ✔
-- Port: faka
-
-Tarpor Save Changes chapun, tarpor Test Connection chapun. Successful dekhale credential ok. Ar error ashle ekhon message ei bole dey kon field bhul.
+Tarpor Save Changes chapun, tarpor Test Connection chapun. Successful dekhale credential ok.
 
 
 Generate Password:
@@ -354,14 +349,14 @@ echo "$SECRET"
 # Output: cF61nFYFkCmuFUXJ21kLQAMaY7YjjGCIYvd0HRw1
 ```
 
-### Step 6 – Import each bucket
+### Step 4 – Import each bucket
 
 For every client service that should get one of these buckets:
 
 1. Service page → **Server** = the new server (and product = a MinIo Provisioning product).
-2. **Username** = MinIO user, 
- - **Password** = current password (or empty for a new one),
- - **Domain** = bucket name → **Save Changes**.
+2. **Username** = MinIO user,
+    - **Password** = current password (or empty for a new one),
+    - **Domain** = bucket name → **Save Changes**.
 3. **Module Commands** → **Import Existing Bucket**.
 4. Login as Client → check usage, credentials and the File Browser.
 
@@ -385,7 +380,7 @@ For every client service that should get one of these buckets:
 | Refresh Usage | Exact usage now | read only |
 
 ---
-## 10. File layout
+## 8. File layout
 
 ```
 minio_provisioning/
