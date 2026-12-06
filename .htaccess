@@ -1,0 +1,4 @@
+# Internal docs are not public (README.md etc.)
+<FilesMatch "\.(md|MD)$">
+    Require all denied
+</FilesMatch>
